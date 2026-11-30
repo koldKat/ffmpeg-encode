@@ -1,8 +1,20 @@
 export function createCurrentFileView({ els, escapeHtml, formatDate, formatHms, formatPct, formatSize }) {
-  const metricCard = (label, value, wide = false) => {
-    const className = wide ? 'metric-card metric-wide' : 'metric-card';
-    return `<article class="${className}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`;
-  };
+  const metricCard = (label, value, wide = false) => ({ label, value, wide });
+  let metrics;
+
+  function renderMetrics(cards) {
+    const signature = cards.map(({ label, wide }) => wide ? label + ':wide' : label).join('|');
+    if (metrics?.signature !== signature) {
+      els.currentMetrics.innerHTML = cards.map(({ label, wide }) =>
+        `<article class="metric-card${wide ? ' metric-wide' : ''}"><span>${escapeHtml(label)}</span><strong></strong></article>`
+      ).join('');
+      metrics = { signature, values: els.currentMetrics.querySelectorAll('strong') };
+    }
+    cards.forEach(({ value }, index) => {
+      const element = metrics.values[index];
+      if (element.textContent !== value) element.textContent = value;
+    });
+  }
 
   function render(current, progress, status) {
     if (!current) {
@@ -13,11 +25,11 @@ export function createCurrentFileView({ els, escapeHtml, formatDate, formatHms, 
       els.fileProgressTitle.textContent = 'File progress';
       els.fileProgressLabel.textContent = '0.0%';
       els.fileProgressBar.style.width = '0%';
-      els.currentMetrics.innerHTML = [
+      renderMetrics([
         metricCard('File', 'N/A'), metricCard('Input size | Target size | Length', 'N/A'),
         metricCard('Pass', status === 'done' ? 'Done' : 'N/A'), metricCard('Speed / Frame rate', 'N/A'),
         metricCard('Frames', 'N/A'), metricCard('File ETA / Finish time', 'N/A'), metricCard('File size', 'N/A', true),
-      ].join('');
+      ]);
       return;
     }
 
@@ -31,7 +43,7 @@ export function createCurrentFileView({ els, escapeHtml, formatDate, formatHms, 
     els.fileProgressTitle.textContent = isMoving ? 'Move progress' : 'File progress';
     els.fileProgressLabel.textContent = `${Number(current.fileProgressPct || 0).toFixed(1)}%`;
     els.fileProgressBar.style.width = `${Math.max(0, Math.min(100, Number(current.fileProgressPct || 0)))}%`;
-    els.currentMetrics.innerHTML = [
+    renderMetrics([
       metricCard('File', `${current.index} / ${current.total} (${overallPct}%)`),
       metricCard('Input size | Target size | Length', `${formatSize(current.srcSizeBytes)} | ${current.targetSizeMb} MB | ${formatHms(current.durationSeconds)}`),
       metricCard('Pass', String(current.passLabel || 'N/A').replace('/', ' / ')),
@@ -39,7 +51,7 @@ export function createCurrentFileView({ els, escapeHtml, formatDate, formatHms, 
       metricCard('Frames', `${current.frame || 'N/A'} / ${current.totalFrames || 'N/A'}`),
       metricCard('File ETA / Finish time', `${formatHms(current.fileRemainingSeconds)} | ${formatDate(current.finishTimeIso)}`),
       metricCard('File size', fileSizeLine, true),
-    ].join('');
+    ]);
   }
 
   return { render };

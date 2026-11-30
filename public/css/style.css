@@ -141,7 +141,6 @@ input[type=number] {
   border-radius: 12px;
   background: rgba(8, 16, 29, 0.98);
   box-shadow: 0 18px 44px rgba(2, 6, 23, 0.45);
-  backdrop-filter: blur(12px);
 }
 
 .path-suggestions-menu[hidden] {
@@ -298,7 +297,6 @@ input[type=number] {
     linear-gradient(135deg, rgba(245, 166, 35, 0.12), transparent 28%),
     linear-gradient(180deg, rgba(23, 32, 51, 0.9), rgba(11, 18, 32, 0.92));
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
 }
 
 .eyebrow {
@@ -435,7 +433,6 @@ input[type=number] {
   padding: 0.58rem;
   background: linear-gradient(180deg, rgba(23, 32, 51, 0.9), rgba(11, 18, 32, 0.94));
   box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
 }
 
 .panel-head {
@@ -584,7 +581,7 @@ input[type=number] {
   color: var(--text);
 }
 
-.queue-editor-dialog::backdrop { background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(5px); }
+.queue-editor-dialog::backdrop { background: rgba(2, 6, 23, 0.88); }
 .queue-editor-dialog:not([open]) { display: none; }
 .queue-editor-dialog[open] { display: flex; flex-direction: column; }
 .queue-editor-dialog > .panel-head { flex: 0 0 auto; }
@@ -903,7 +900,8 @@ input[type=number] {
 }
 
 .queue-load-bar.is-indeterminate {
-  animation: queue-load-sweep 1.15s ease-in-out infinite;
+  transition: none;
+  animation: queue-load-sweep 1.35s linear infinite;
 }
 
 @keyframes queue-load-sweep {

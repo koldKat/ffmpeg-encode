@@ -246,18 +246,21 @@ function runtimeStats() {
   const memory = process.memoryUsage();
   const cpu = process.cpuUsage();
   const nodeCpuMicros = Number(cpu.user || 0) + Number(cpu.system || 0);
-  const childCpuMicros = currentChild?.pid ? activeProcessGroupCpuMicros(currentChild.pid) : 0;
-  const cpuTotalMicros = nodeCpuMicros + childCpuMicros;
   const nowMicros = Number(process.hrtime.bigint() / 1000n);
   const elapsedMicros = lastCpuSample ? nowMicros - lastCpuSample.atMicros : 0;
-  if (lastCpuSample && elapsedMicros >= APP_CONFIG.timing.cpuSampleIntervalMs * 1000) {
-    const cpuDeltaMicros = Math.max(0, cpuTotalMicros - lastCpuSample.totalMicros);
-    const cpuCapacity = Math.max(1, os.cpus().length);
-    lastCpuUsagePct = Math.min(100, (cpuDeltaMicros / (elapsedMicros * cpuCapacity)) * 100);
-    lastCpuSample = { atMicros: nowMicros, totalMicros: cpuTotalMicros };
-  } else if (!lastCpuSample) {
-    lastCpuSample = { atMicros: nowMicros, totalMicros: cpuTotalMicros };
+  const childPid = currentChild?.pid;
+  if (!lastCpuSample || elapsedMicros >= APP_CONFIG.timing.cpuSampleIntervalMs * 1000) {
+    const childMicros = childPid ? activeProcessGroupCpuMicros(childPid) : 0;
+    if (lastCpuSample) {
+      const priorChildMicros = lastCpuSample.childPid === childPid ? lastCpuSample.childMicros : 0;
+      const cpuDeltaMicros = Math.max(0, nodeCpuMicros - lastCpuSample.nodeMicros)
+        + Math.max(0, childMicros - priorChildMicros);
+      const cpuCapacity = Math.max(1, os.cpus().length);
+      lastCpuUsagePct = Math.min(100, (cpuDeltaMicros / (elapsedMicros * cpuCapacity)) * 100);
+    }
+    lastCpuSample = { atMicros: nowMicros, nodeMicros: nodeCpuMicros, childPid, childMicros };
   }
+  const childCpuMicros = lastCpuSample.childPid === childPid ? lastCpuSample.childMicros : 0;
   return {
     memory: {
       heapUsedBytes: Number(memory.heapUsed || 0),
@@ -423,7 +426,7 @@ function clonePublicState(configOverride = null) {
       visible: queuePreview.length,
       hidden: Math.max(0, publicQueue.length - queuePreview.length),
     },
-    lifetime: db.getLifetimeStats(),
+    lifetime: state.lifetime,
   };
 }
 
@@ -447,6 +450,7 @@ function captureLastBatchSummary() {
 }
 
 function publish() {
+  if (SSE_CLIENTS.size === 0) return;
   const payload = `data: ${JSON.stringify(clonePublicState())}\n\n`;
   for (const client of SSE_CLIENTS) {
     if (client.authorized && (!activeUserId || client.userId === activeUserId)) {
@@ -716,7 +720,6 @@ function computeDerivedTotals() {
     state.progress.remainingSeconds = null;
     state.progress.etaIso = null;
   }
-  state.lifetime = db.getLifetimeStats();
 }
 
 function formatSizeBytes(bytes) {
@@ -941,7 +944,12 @@ function runFfmpegPass(pass, context) {
 
     child.stdout.on('data', chunk => {
       stdoutBuffer += chunk.toString();
-      parseProgressChunk(stdoutBuffer, state.currentFile);
+      const lastNewline = stdoutBuffer.lastIndexOf('\n');
+      if (lastNewline !== -1) {
+        const completeLines = stdoutBuffer.slice(0, lastNewline);
+        stdoutBuffer = stdoutBuffer.slice(lastNewline + 1);
+        parseProgressChunk(completeLines, state.currentFile);
+      }
       if (stdoutBuffer.length > APP_CONFIG.media.ffmpegStdoutBufferLimit) {
         stdoutBuffer = stdoutBuffer.slice(-APP_CONFIG.media.ffmpegStdoutBufferRetain);
       }
@@ -1097,6 +1105,7 @@ function persistRun() {
   if (!activeRunId) return;
   computeDerivedTotals();
   db.updateJobRun(activeRunId, snapshotForDb());
+  state.lifetime = db.getLifetimeStats();
 }
 
 async function encodeFile(queueItem, index, total, config) {
@@ -1463,11 +1472,18 @@ async function handleScan(req, res) {
   publish();
 
   try {
+    let lastScanUpdate = 0;
+    const publishScanProgress = () => {
+      const now = Date.now();
+      if (now - lastScanUpdate < 160) return;
+      lastScanUpdate = now;
+      publish();
+    };
     let discovered = 0;
     const files = (await walkFiles(config.sourceRoot, () => {
       discovered += 1;
       state.scan.discovered = discovered;
-      if (discovered === 1 || discovered % 25 === 0) publish();
+      if (discovered === 1 || discovered % 25 === 0) publishScanProgress();
     })).sort((a, b) => a.localeCompare(b));
     const persistedQueue = getPersistedQueuePlan(session.user_id, config).filter(item => item.fullPath.startsWith(`${config.sourceRoot}${path.sep}`) || item.fullPath === config.sourceRoot);
     const mergedQueue = mergePersistedQueuePlan(files, persistedQueue, config);
@@ -1479,7 +1495,7 @@ async function handleScan(req, res) {
     const publishEvery = Math.max(1, Math.ceil(mergedQueue.length / 100));
     await enrichQueueAudioTracks(mergedQueue, APP_CONFIG.queue.audioProbeConcurrency, () => {
       state.scan.processed += 1;
-      if (state.scan.processed === mergedQueue.length || state.scan.processed % publishEvery === 0) publish();
+      if (state.scan.processed % publishEvery === 0) publishScanProgress();
     });
     resetState(config);
     state.scan.sourceRoot = config.sourceRoot;

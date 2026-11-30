@@ -621,18 +621,21 @@ function render(state, options = {}) {
   els.overallProgressBar.style.width = `${Math.max(0, Math.min(100, overall))}%`;
 
   currentFileView.render(state.currentFile, state.progress || {}, state.status);
-  const renderedQueue = getRenderedQueue(state);
-  const renderedQueueInfo = state.active
-    ? {
-        ...(state.queueInfo || {}),
-        visible: renderedQueue.length,
-        hidden: Math.max(0, Number(state.queueInfo?.total || renderedQueue.length) - renderedQueue.length),
-      }
-    : (state.queueInfo || {});
-  const queueRenderKey = getQueueRenderKey(state);
-  if (options.forceQueue || queueRenderKey !== lastQueueRenderKey) {
-    renderQueue(renderedQueue, renderedQueueInfo, Boolean(state.active));
-    lastQueueRenderKey = queueRenderKey;
+  const queueLoading = queueScanInFlight || state.scan?.inProgress === true;
+  if (!queueLoading || options.forceQueue || !lastQueueRenderKey) {
+    const queueRenderKey = getQueueRenderKey(state);
+    if (options.forceQueue || queueRenderKey !== lastQueueRenderKey) {
+      const renderedQueue = getRenderedQueue(state);
+      const renderedQueueInfo = state.active
+        ? {
+            ...(state.queueInfo || {}),
+            visible: renderedQueue.length,
+            hidden: Math.max(0, Number(state.queueInfo?.total || renderedQueue.length) - renderedQueue.length),
+          }
+        : (state.queueInfo || {});
+      renderQueue(renderedQueue, renderedQueueInfo, Boolean(state.active));
+      lastQueueRenderKey = queueRenderKey;
+    }
   }
   activityView.renderRecent(state.recentCompleted || [], recentVisibleCount);
   activityView.renderLog(state.recentEvents || [], logVisibleCount);
@@ -645,7 +648,6 @@ function render(state, options = {}) {
   } else if (active && els.formError.textContent === state.message) {
     els.formError.textContent = '';
   }
-  const queueLoading = queueScanInFlight || state.scan?.inProgress === true;
   els.queueList.inert = queueLoading;
   els.queueTools.inert = queueLoading;
   for (const input of [els.bulkEncoder, els.bulkAudioTrack, els.bulkSaveTo]) { if (input) input.disabled = active || queueLoading; }

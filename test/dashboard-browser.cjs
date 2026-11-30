@@ -11,6 +11,7 @@ import {initThemedControls} from '${moduleUrl('themed-controls.js')}';
 import {initTooltips} from '${moduleUrl('tooltips.js')}';
 import {createActiveQueueAdder} from '${moduleUrl('active-queue-add.js')}';
 import {createPathAutocomplete} from '${moduleUrl('path-autocomplete.js')}';
+import {createCurrentFileView} from '${moduleUrl('current-file-view.js')}';
 import {escapeHtml} from '${moduleUrl('formatters.js')}';
 document.querySelector('#login-screen').style.display='none';document.querySelector('#session-screen').style.display='none';document.querySelector('#app-screen').style.display='block';
 const tracks=[{index:0,language:'eng',codec:'aac',channels:2},{index:1,language:'jpn',codec:'aac',channels:2}];
@@ -27,6 +28,22 @@ const autocomplete=createPathAutocomplete({apiFetch:api,escapeHtml,timing:{debou
 initThemedControls();initTooltips();
 test.adder=createActiveQueueAdder({apiFetch:api,wirePathAutocomplete:autocomplete.wire,onState(state){test.stateUpdates++;test.adder.render(state);}});
 test.adder.render(test.state);document.querySelector('#active-queue-path').value='/source';
+const metricFields = Object.fromEntries(['currentMetrics', 'currentFileKicker', 'currentName', 'currentNameHint',
+  'currentPath', 'fileProgressTitle', 'fileProgressLabel', 'fileProgressBar'].map(key => [key, document.createElement('div')]));
+const fileView = createCurrentFileView({ els: metricFields, escapeHtml, formatDate: String,
+  formatHms: String, formatPct: String, formatSize: String });
+fileView.render(null, {}, 'idle');
+const firstCard = metricFields.currentMetrics.firstElementChild;
+fileView.render({ index: 1, total: 5, name: 'Fixture', fileProgressPct: 25 }, { overallPct: 5 }, 'running');
+test.stableProgressMetrics = metricFields.currentMetrics.firstElementChild === firstCard
+  && firstCard.querySelector('strong').textContent === '1 / 5 (5.00%)';
+const discovery = document.querySelector('#queue-load-progress');
+const discoveryBar = document.querySelector('#queue-load-bar');
+discovery.hidden = false;
+discoveryBar.classList.add('is-indeterminate');
+test.linearDiscovery = getComputedStyle(discoveryBar).animationTimingFunction === 'linear';
+discoveryBar.classList.remove('is-indeterminate');
+discovery.hidden = true;
 window.dashboardTest=test;
 </script>`;
 let html = fs.readFileSync(path.join(publicRoot, 'index.html'), 'utf8')
@@ -66,6 +83,7 @@ async function interactions({ send }) {
     await until('document.querySelector("#active-queue-dialog").open && !document.querySelector("#active-queue-dialog-add").disabled');
   }
   await until('Boolean(window.dashboardTest)');
+  await check('dashboardTest.stableProgressMetrics && dashboardTest.linearDiscovery','software-rendered progress updates preserve the metric elements');
   await inspect();
   await set('#active-dialog-encoder','x264');
   await until('!document.querySelector("#themed-options").hidden');
