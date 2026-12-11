@@ -1,4 +1,4 @@
-function createHttpRouter({ authorizeLocalAdmin, handlers, send, serveFile }) {
+function createHttpRouter({ handlers, send, serveFile }) {
   const routes = new Map([
     ['GET /api/admin/state', handlers.adminState],
     ['POST /api/admin/users', handlers.adminCreateUser],
@@ -28,19 +28,13 @@ function createHttpRouter({ authorizeLocalAdmin, handlers, send, serveFile }) {
   ]);
 
   return async function dispatch(req, res, url) {
-    if (req.method === 'GET' && url.pathname === '/admin') {
-      if (authorizeLocalAdmin(req, res)) serveFile(req, res, '/admin');
-      return;
-    }
-
     const handler = routes.get(`${req.method} ${url.pathname}`);
     if (handler) {
       await handler(req, res, url);
       return;
     }
 
-    if (req.method === 'GET') {
-      if (url.pathname === '/admin.html' && !authorizeLocalAdmin(req, res)) return;
+    if (["GET", "HEAD"].includes(req.method) && !url.pathname.startsWith("/api/")) {
       serveFile(req, res, decodeURIComponent(url.pathname));
       return;
     }

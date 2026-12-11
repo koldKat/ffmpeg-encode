@@ -32,7 +32,7 @@ function requestStatic(serveFile, pathname, headers = {}) {
         resolve(this);
       },
     };
-    serveFile({ headers }, response, pathname);
+    serveFile({ method: 'GET', headers }, response, pathname);
   });
 }
 
@@ -52,6 +52,29 @@ test('static assets revalidate with content ETags', async t => {
   assert.equal(second.status, 304);
   assert.equal(second.headers.ETag, first.headers.ETag);
   assert.equal(second.body.length, 0);
+});
+
+test('public admin and missing pages share the VideoKat 404', async () => {
+  const serveFile = createStaticFileServer({
+    root: path.join(root, 'public'),
+    mimeTypes: { '.html': 'text/html; charset=utf-8' },
+    canAccessAdmin: request => request.headers.host === 'localhost',
+  });
+  const targets = ['/admin', '/admin/', '/admin.html', '/missing-page'];
+  const pages = await Promise.all(targets.map(target => requestStatic(serveFile, target, { host: 'videokat.net' })));
+  for (const page of pages) {
+    assert.equal(page.status, 404);
+    assert.match(page.headers['Content-Type'], /text\/html/);
+    assert.match(page.body.toString(), /This scene got cut/);
+    assert.match(page.body.toString(), /href="\/">← Back to VideoKat/);
+  }
+  assert.ok(pages.every(page => page.body.equals(pages[0].body)));
+  const admin = await requestStatic(serveFile, '/admin', { host: 'localhost' });
+  assert.equal(admin.status, 200);
+  assert.doesNotMatch(admin.body.toString(), /This scene got cut/);
+  const asset = await requestStatic(serveFile, '/js/admin.js', { host: 'videokat.net', 'sec-fetch-dest': 'script' });
+  assert.equal(asset.status, 404);
+  assert.match(asset.headers['Content-Type'], /text\/plain/);
 });
 
 test('saved sessions hide login until authentication resolves', async () => {

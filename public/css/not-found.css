@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #dbe4f0;
+  background: #0b1220;
+}
+body {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1.25rem;
+  background: radial-gradient(ellipse at center, #253044, #0b1220 75%);
+}
+main {
+  box-sizing: border-box;
+  width: min(100%, 33rem);
+  padding: clamp(1.25rem, 6vw, 2.5rem);
+  border: 1px solid #735631;
+  border-radius: 0.75rem;
+  background: #111827;
+  text-align: center;
+}
+.error-code {
+  margin: 0;
+  color: #f5a623;
+  font-size: clamp(3.25rem, 16vw, 6rem);
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+h1 {
+  margin: 0.6rem 0;
+  font-size: clamp(1.25rem, 5vw, 1.8rem);
+}
+h1 + p {
+  margin: 0 auto 1.4rem;
+  color: #a7b6cb;
+  line-height: 1.5;
+}
+a {
+  display: inline-block;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #be904b;
+  border-radius: 0.45rem;
+  background: #2e2418;
+  color: #ffd594;
+  text-decoration: none;
+}
+a:hover, a:focus-visible {
+  border-color: #ffd594;
+  background: #3e2e1d;
+}

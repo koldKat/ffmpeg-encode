@@ -30,7 +30,8 @@ const { APP_CONFIG } = require('./server/app-config');
 const PORT = APP_CONFIG.runtime.port;
 const REMOTE_USERNAME = APP_CONFIG.access.authorizedUsername;
 const serveFile = createStaticFileServer({
-  root: path.join(__dirname, 'public'),
+  root: path.join(__dirname, "public"),
+  canAccessAdmin: isLocalAdminRequest,
   mimeTypes: {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -500,16 +501,22 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function isLocalRequest(req) {
-  const remote = String(req.socket?.remoteAddress || '');
-  return remote === '127.0.0.1'
-    || remote === '::1'
-    || remote === '::ffff:127.0.0.1';
+function isLocalAdminRequest(req) {
+  const loopbackAddresses = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+  if (!loopbackAddresses.includes(req.socket?.remoteAddress)) return false;
+  const proxyHeaders = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"];
+  if (proxyHeaders.some(name => req.headers[name])) return false;
+  try {
+    const hostname = new URL(`http://${req.headers.host}`).hostname;
+    return ["localhost", "127.0.0.1", "[::1]", "[::ffff:7f00:1]"].includes(hostname);
+  } catch {
+    return false;
+  }
 }
 
 function authorizeLocalAdmin(req, res) {
-  if (!isLocalRequest(req)) {
-    send(res, 403, { error: 'Localhost only.' });
+  if (!isLocalAdminRequest(req)) {
+    send(res, 404, { error: "Not found" });
     return false;
   }
   return true;
@@ -2196,7 +2203,6 @@ async function handleEvents(req, res) {
 }
 
 const dispatchRequest = createHttpRouter({
-  authorizeLocalAdmin,
   send,
   serveFile,
   handlers: {

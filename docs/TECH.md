@@ -492,7 +492,7 @@ Back up `database.sqlite` with its WAL/SHM files while running, or stop the serv
 | Language chooses track 0 | Language absent for that file; fallback is intentional |
 | ETA unavailable | No successful timing yet and no usable live speed |
 | CPU unavailable | Linux `/proc` missing or first sample not elapsed |
-| Admin `403` | Socket is not a recognized loopback address |
+| Admin `404` | Admin requires a direct loopback connection with a loopback host and no proxy forwarding headers |
 | Browser stops updating | SSE disconnected; refresh reconnects |
 | Queue returns after restart | Remaining plan is intentionally persistent |
 | Old run stays `running` | Startup reconciliation is not implemented |
