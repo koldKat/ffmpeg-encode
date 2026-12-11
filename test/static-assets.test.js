@@ -57,7 +57,7 @@ test('static assets revalidate with content ETags', async t => {
 test('public admin and missing pages share the VideoKat 404', async () => {
   const serveFile = createStaticFileServer({
     root: path.join(root, 'public'),
-    mimeTypes: { '.html': 'text/html; charset=utf-8' },
+    mimeTypes: { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp' },
     canAccessAdmin: request => request.headers.host === 'localhost',
   });
   const targets = ['/admin', '/admin/', '/admin.html', '/missing-page'];
@@ -66,9 +66,14 @@ test('public admin and missing pages share the VideoKat 404', async () => {
     assert.equal(page.status, 404);
     assert.match(page.headers['Content-Type'], /text\/html/);
     assert.match(page.body.toString(), /This scene got cut/);
+    assert.match(page.body.toString(), /class="error-art" src="\/icons\/cutting-room-cat\.webp"/);
     assert.match(page.body.toString(), /href="\/">← Back to VideoKat/);
   }
   assert.ok(pages.every(page => page.body.equals(pages[0].body)));
+  const art = await requestStatic(serveFile, '/icons/cutting-room-cat.webp');
+  assert.equal(art.status, 200);
+  assert.equal(art.headers['Content-Type'], 'image/webp');
+  assert.equal(art.body.toString('ascii', 0, 4), 'RIFF');
   const admin = await requestStatic(serveFile, '/admin', { host: 'localhost' });
   assert.equal(admin.status, 200);
   assert.doesNotMatch(admin.body.toString(), /This scene got cut/);

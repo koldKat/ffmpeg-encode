@@ -14,25 +14,30 @@ body {
   background: radial-gradient(ellipse at center, #253044, #0b1220 75%);
 }
 main {
-  box-sizing: border-box;
-  width: min(100%, 33rem);
-  padding: clamp(1.25rem, 6vw, 2.5rem);
+  width: min(100%, 42rem);
+  text-align: center;
+}
+.error-art {
+  display: block;
+  width: min(100%, 35rem);
+  height: auto;
+  margin: 0 auto clamp(1rem, 3vw, 1.65rem);
   border: 1px solid #735631;
   border-radius: 0.75rem;
-  background: #111827;
-  text-align: center;
+  box-shadow: 0 1.25rem 3.5rem #0008;
 }
 .error-code {
   margin: 0;
-  color: #f5a623;
-  font-size: clamp(3.25rem, 16vw, 6rem);
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  line-height: 1;
+  color: #e8ba72;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 h1 {
-  margin: 0.6rem 0;
-  font-size: clamp(1.25rem, 5vw, 1.8rem);
+  margin: 0.5rem 0 0.65rem;
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  line-height: 1.2;
 }
 h1 + p {
   margin: 0 auto 1.4rem;
