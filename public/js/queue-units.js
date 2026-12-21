@@ -55,6 +55,7 @@ export function buildQueueSelectionUnits(queue = [], sourceRoot = '') {
         hoverPath: item.path,
         filePaths: [item.fullPath],
         encoder: item.encoder || 'x264',
+        tune: item.encoder === 'x265' ? null : item.tune || 'film',
         saveTo: item.saveTo || item.path,
         audioTrack: item.audioTrack ?? 0,
         audioTracks: item.audioTracks || [],
@@ -79,6 +80,7 @@ export function buildQueueSelectionUnits(queue = [], sourceRoot = '') {
         hoverPath: item.path,
         filePaths: [],
         encoderValues: new Set(),
+        tuneValues: new Set(),
         saveValues: new Set(),
         audioTrackValues: new Set(),
         audioTrackLists: [],
@@ -90,6 +92,7 @@ export function buildQueueSelectionUnits(queue = [], sourceRoot = '') {
     }
     unit.filePaths.push(item.fullPath);
     unit.encoderValues.add(item.encoder || 'x264');
+    if (item.encoder !== 'x265') unit.tuneValues.add(item.tune || 'film');
     unit.saveValues.add(item.saveTo || item.path);
     unit.audioTrackValues.add(item.audioTrack ?? 0);
     unit.audioTrackLists.push(item.audioTracks || []);
@@ -111,6 +114,7 @@ export function buildQueueSelectionUnits(queue = [], sourceRoot = '') {
       hoverPath: unit.hoverPath,
       filePaths: unit.filePaths,
       encoder: unit.encoderValues.size === 1 ? [...unit.encoderValues][0] : 'mixed',
+      tune: unit.tuneValues.size === 1 ? [...unit.tuneValues][0] : unit.tuneValues.size ? 'mixed' : null,
       saveTo: unit.saveValues.size === 1 ? [...unit.saveValues][0] : 'mixed',
       audioTrack: unit.audioTrackValues.size === 1 ? [...unit.audioTrackValues][0] : 'mixed',
       audioTracks: sharedFolderAudioTracks(unit.audioTrackLists),

@@ -1,4 +1,4 @@
-const { normalizeEncoder } = require('./encoding-options');
+const { normalizeEncoder, normalizeTune } = require('./encoding-options');
 const { normalizeNice } = require('./encoder-process');
 
 function clampNonNegative(value, fallback = 0) {
@@ -53,13 +53,14 @@ function createQueueModel({ defaults, expandHome, fs, path, resolveDeleteSource 
   }
 
   function normalizeConfig(rawConfig = {}) {
-    const { tune, x264Profile, x264Level, ...compatibleConfig } = rawConfig;
+    const { x264Profile, x264Level, ...compatibleConfig } = rawConfig;
     return {
       ...defaultConfig(),
       ...compatibleConfig,
       sourceRoot: expandHome(rawConfig.sourceRoot || defaults.sourceRoot),
       outRoot: expandHome(rawConfig.outRoot || defaults.outRoot),
       encoder: normalizeEncoder(rawConfig.encoder || defaults.encoder),
+      tune: normalizeTune(rawConfig.tune || defaults.tune),
       preset: String(rawConfig.preset || defaults.preset),
       mbPerMin: clampNonNegative(rawConfig.mbPerMin, defaults.mbPerMin),
       mbStep: clampNonNegative(rawConfig.mbStep, defaults.mbStep),
@@ -82,6 +83,7 @@ function createQueueModel({ defaults, expandHome, fs, path, resolveDeleteSource 
       fullPath,
       status: overrides.status || 'pending',
       encoder: normalizeEncoder(overrides.encoder || config.encoder || defaults.encoder),
+      tune: normalizeTune(overrides.tune || config.tune || defaults.tune),
       saveTo: expandHome(overrides.saveTo || path.dirname(fullPath)),
       audioTrack: normalizeAudioTrack(overrides.audioTrack, 0),
       audioTracks: normalizeAudioTracks(overrides.audioTracks),
@@ -96,6 +98,7 @@ function createQueueModel({ defaults, expandHome, fs, path, resolveDeleteSource 
       .map(item => ({
         fullPath: expandHome(item.fullPath),
         encoder: normalizeEncoder(item.encoder || defaults.encoder),
+        tune: normalizeTune(item.tune || defaults.tune),
         saveTo: expandHome(item.saveTo || path.dirname(item.fullPath)),
         audioTrack: normalizeAudioTrack(item.audioTrack, 0),
         audioTracks: normalizeAudioTracks(item.audioTracks),

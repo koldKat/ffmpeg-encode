@@ -19,6 +19,7 @@ function load(name, next, context) {
 function base() {
   return {
     normalizeEncoder: require('../server/encoding-options').normalizeEncoder,
+    normalizeTune: require('../server/encoding-options').normalizeTune,
     state: { active: true, config: { sourceRoot: '/source', encoder: 'x265', deleteSource: false }, queue: [], counts: {}, scan: {} },
     activeRunId: 11, activeUserId: 7, runnerPromise: {}, scanInProgress: false, path: require('node:path'),
     authenticate: async () => ({ user_id: 7 }), authorizeApp: () => true,

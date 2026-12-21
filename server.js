@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { normalizeEncoder } = require('./server/encoding-options');
+const { normalizeEncoder, normalizeTune } = require('./server/encoding-options');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -178,7 +178,8 @@ function getPersistedQueuePlan(userId, config = getPersistedConfig(userId)) {
       const fullPath = expandHome(item.fullPath);
       return {
         fullPath,
-        encoder: String(item.encoder || config.encoder || DEFAULTS.encoder),
+        encoder: normalizeEncoder(item.encoder || config.encoder || DEFAULTS.encoder),
+        tune: normalizeTune(item.tune || config.tune || DEFAULTS.tune),
         saveTo: expandHome(item.saveTo || path.dirname(fullPath)),
         audioTrack: normalizeAudioTrack(item.audioTrack, 0),
         audioTracks: normalizeAudioTracks(item.audioTracks),
@@ -769,7 +770,7 @@ function persistActiveQueuePlan() {
   saveQueuePlan(activeUserId, state.config, state.queue);
 }
 
-function createCurrentFile(index, total, inputPath, stagePath, srcSize, durationSeconds, totalFrames, sizeMb, vbKbps, encoder, saveTo, audioTrack) {
+function createCurrentFile(index, total, inputPath, stagePath, srcSize, durationSeconds, totalFrames, sizeMb, vbKbps, encoder, saveTo, audioTrack, tune) {
   return {
     index,
     total,
@@ -798,6 +799,7 @@ function createCurrentFile(index, total, inputPath, stagePath, srcSize, duration
     estimatedSavingsPct: srcSize > 0 ? ((srcSize - sizeMb * 1000000) / srcSize) * 100 : null,
     bitrateKbps: vbKbps,
     encoder,
+    tune,
     saveTo,
     audioTrack,
   };
@@ -904,6 +906,8 @@ function buildFfmpegArgs({ inputPath, stagePath, vbKbps, config, pass, passlog, 
   }
 
   if (normalizeEncoder(config.encoder) === 'x264') {
+    const tune = normalizeTune(config.tune);
+    if (tune !== 'none') args.push('-tune', tune);
     args.push('-pass', String(pass), '-passlogfile', passlog);
   } else {
     // x265 owns its two-pass statistics.
@@ -1121,6 +1125,7 @@ async function encodeFile(queueItem, index, total, config) {
 
   const filePath = queueItem.fullPath;
   const effectiveEncoder = normalizeEncoder(queueItem.encoder || config.encoder || DEFAULTS.encoder);
+  const effectiveTune = normalizeTune(queueItem.tune || config.tune || DEFAULTS.tune);
   const destinationDir = expandHome(queueItem.saveTo || path.dirname(filePath));
   const audioTrack = normalizeAudioTrack(queueItem.audioTrack, 0);
   const rel = path.relative(config.sourceRoot, filePath);
@@ -1183,13 +1188,13 @@ async function encodeFile(queueItem, index, total, config) {
   const passlog = path.join(os.tmpdir(), `ffpass_${Date.now()}_${Math.random().toString(16).slice(2)}`);
   const fileStarted = Date.now();
 
-  state.currentFile = createCurrentFile(index, total, filePath, stagePath, srcSize, probe.durationSeconds, probe.totalFrames, sizeMb, vbKbps, effectiveEncoder, destinationDir, audioTrack);
-  updateQueueItem(filePath, 'running', { encoder: effectiveEncoder, saveTo: destinationDir, audioTrack });
+  state.currentFile = createCurrentFile(index, total, filePath, stagePath, srcSize, probe.durationSeconds, probe.totalFrames, sizeMb, vbKbps, effectiveEncoder, destinationDir, audioTrack, effectiveTune);
+  updateQueueItem(filePath, 'running', { encoder: effectiveEncoder, tune: effectiveTune, saveTo: destinationDir, audioTrack });
   publish();
   pushEvent(`Processing ${index}/${total}: ${path.basename(filePath)}`);
 
   try {
-    const fileConfig = { ...config, encoder: effectiveEncoder };
+    const fileConfig = { ...config, encoder: effectiveEncoder, tune: effectiveTune };
     await runFfmpegPass(1, { inputPath: filePath, stagePath, vbKbps, config: fileConfig, passlog, audioTrack });
     if (stopRequested) throw new Error('stopped');
     await runFfmpegPass(2, { inputPath: filePath, stagePath, vbKbps, config: fileConfig, passlog, audioTrack });
@@ -1611,9 +1616,10 @@ async function handleQueue(req, res, url = null) {
     return;
   }
   const hasEncoder = Object.prototype.hasOwnProperty.call(body, 'encoder');
+  const hasTune = Object.prototype.hasOwnProperty.call(body, 'tune');
   const hasSaveTo = Object.prototype.hasOwnProperty.call(body, 'saveTo');
   const hasAudioTrack = Object.prototype.hasOwnProperty.call(body, 'audioTrack');
-  if (!hasEncoder && !hasSaveTo && !hasAudioTrack) {
+  if (!hasEncoder && !hasTune && !hasSaveTo && !hasAudioTrack) {
     send(res, 400, { error: 'Nothing to apply.' });
     return;
   }
@@ -1625,6 +1631,7 @@ async function handleQueue(req, res, url = null) {
       const rawEncoder = String(body.encoder || '').trim();
       item.encoder = normalizeEncoder(rawEncoder || state.config.encoder || DEFAULTS.encoder);
     }
+    if (hasTune && item.encoder === 'x264') item.tune = normalizeTune(body.tune);
     if (hasSaveTo) {
       const rawSaveTo = String(body.saveTo || '').trim();
       item.saveTo = rawSaveTo ? expandHome(rawSaveTo) : path.dirname(item.fullPath);
@@ -1829,6 +1836,7 @@ async function handleQueueAppend(req, res) {
       state.config,
       {
         encoder: normalizeEncoder(rawEncoder || state.config.encoder),
+        tune: normalizeTune(requestedItem.tune || inspectedItem.tune || state.config.tune),
         saveTo: rawSaveTo || path.dirname(inspectedItem.fullPath),
         audioTrack: requestedAudioTrack == null
           ? resolveAudioTrackByLanguage(inspectedItem, rawAudioTrack)

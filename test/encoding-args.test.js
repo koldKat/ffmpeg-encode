@@ -2,17 +2,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { normalizeEncoder } = require('../server/encoding-options');
+const { normalizeEncoder, normalizeTune } = require('../server/encoding-options');
 const { createQueueModel } = require('../server/queue-model');
 const { normalizeAudioTrack } = createQueueModel({});
 const { APP_CONFIG } = require('../server/app-config');
 const source = fs.readFileSync(require.resolve('../server.js'), 'utf8');
-const context = { normalizeEncoder, normalizeAudioTrack };
+const context = { normalizeEncoder, normalizeTune, normalizeAudioTrack };
 vm.createContext(context);
 vm.runInContext(source.slice(source.indexOf('function buildFfmpegArgs('), source.indexOf('function runFfmpegPass(')), context);
-const build = (pass, encoder = 'x265') => Array.from(context.buildFfmpegArgs({
+const build = (pass, encoder = 'x265', tune = 'film') => Array.from(context.buildFfmpegArgs({
   inputPath: '/input.mkv', stagePath: '/output.mp4', vbKbps: 1000,
-  config: { ...APP_CONFIG.encodingDefaults, encoder }, pass, passlog: '/tmp/unique-pass', audioTrack: 1,
+  config: { ...APP_CONFIG.encodingDefaults, encoder, tune }, pass, passlog: '/tmp/unique-pass', audioTrack: 1,
 }));
 
 test('both passes use Main10 HEVC, dark-scene AQ and the same private stats file', () => {
@@ -41,7 +41,7 @@ test('encoder selection normalizes supported choices and defaults old or invalid
   assert.equal(normalizeEncoder('x265'), 'x265');
 });
 
-test('x264 uses H.264-compatible output and its own two-pass flags without tune', () => {
+test('x264 uses H.264-compatible output, two-pass flags, and the selected tune', () => {
   for (const pass of [1, 2]) {
     const args = build(pass, 'x264');
     const value = flag => args[args.indexOf(flag) + 1];
@@ -52,7 +52,11 @@ test('x264 uses H.264-compatible output and its own two-pass flags without tune'
     assert.equal(value('-pass'), String(pass));
     assert.equal(value('-passlogfile'), '/tmp/unique-pass');
     assert.ok(!args.includes('-x265-params'));
-    assert.ok(!args.includes('-tune'));
+    assert.equal(value('-tune'), 'film');
+    const animation = build(pass, 'x264', 'animation');
+    assert.equal(animation[animation.indexOf('-tune')+1], 'animation');
+    assert.ok(!build(pass, 'x264', 'none').includes('-tune'));
+    assert.ok(!build(pass, 'x265', 'animation').includes('-tune'));
   }
 });
 

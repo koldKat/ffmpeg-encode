@@ -276,9 +276,9 @@ FFmpeg is detached for process-group signaling. Stderr retains only the final 12
 
 ### Video encoder selection
 
-The `encoder` setting accepts `x264` or `x265` globally and per queue item. Missing or invalid values normalize to `x265`; legacy tune settings are discarded. Queue editors, persisted plans, active-run additions, and current-file state carry the same setting. Each file captures its encoder before either pass begins.
+The `encoder` setting accepts `x264` or `x265` globally and per queue item. Missing or invalid values normalize to `x264`. The `tune` setting defaults to `film` (Movie) and is saved with each file. Queue editors, persisted plans, active-run additions, and current-file state carry the same setting. Each file captures its encoder before either pass begins.
 
-x264 uses H.264 High profile, 8-bit `yuv420p`, the `avc1` MP4 tag, and FFmpeg `-pass` / `-passlogfile`. x265 retains HEVC Main10, `yuv420p10le`, `hvc1`, dark-scene AQ mode 3, and native x265 pass statistics. Both passes use the same encoder and private pass-log path. No tune option is passed to either encoder.
+x264 uses H.264 High profile, 8-bit `yuv420p`, the `avc1` MP4 tag, and FFmpeg `-pass` / `-passlogfile`. x265 retains HEVC Main10, `yuv420p10le`, `hvc1`, dark-scene AQ mode 3, and native x265 pass statistics. Both passes use the same encoder and private pass-log path. Both x264 passes use the selected tune unless it is None; x265 ignores tuning selections.
 
 ## Size And Bitrate Calculations
 

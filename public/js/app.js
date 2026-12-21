@@ -39,6 +39,7 @@ const els = {
   outRoot: document.getElementById('out-root'),
   outRootList: document.getElementById('path-suggestions-out'),
   encoder: document.getElementById('encoder'),
+  tune: document.getElementById('tune'),
   preset: document.getElementById('preset'),
   mbPerMin: document.getElementById('mb-per-min'),
   mbStep: document.getElementById('mb-step'),
@@ -95,10 +96,12 @@ const els = {
   queueKicker: document.getElementById('queue-kicker'),
   queueTools: document.getElementById('queue-tools'),
   bulkEncoder: document.getElementById('bulk-encoder'),
+  bulkTune: document.getElementById('bulk-tune'),
   bulkSaveTo: document.getElementById('bulk-save-to'),
   bulkAudioTrack: document.getElementById('bulk-audio-track'),
   bulkSaveToList: document.getElementById('path-suggestions-save'),
   applyEncoderBtn: document.getElementById('apply-encoder-btn'),
+  applyTuneBtn: document.getElementById('apply-tune-btn'),
   applySaveBtn: document.getElementById('apply-save-btn'),
   applyAudioTrackBtn: document.getElementById('apply-audio-track-btn'),
   recentList: document.getElementById('recent-list'),
@@ -170,6 +173,10 @@ function setConfigInputs(config, force = false) {
   els.sourceRoot.value = config.sourceRoot || '.';
   els.outRoot.value = config.outRoot || '~/Videos';
   els.encoder.value = config.encoder || 'x264';
+  els.tune.value = config.tune || 'film';
+  els.tune.dispatchEvent(new Event('change', { bubbles: true }));
+  els.bulkTune.value = config.tune || 'film';
+  els.bulkTune.dispatchEvent(new Event('change', { bubbles: true }));
   els.preset.value = config.preset || 'slow';
   els.mbPerMin.value = config.mbPerMin ?? 10;
   els.mbStep.value = config.mbStep ?? 50;
@@ -186,6 +193,7 @@ function configFromForm() {
     sourceRoot: els.sourceRoot.value.trim(),
     outRoot: els.outRoot.value.trim(),
     encoder: els.encoder.value.trim(),
+    tune: els.tune.value,
     preset: els.preset.value.trim(),
     mbPerMin: Number(els.mbPerMin.value),
     mbStep: Number(els.mbStep.value),
@@ -412,6 +420,7 @@ function getQueueRenderKey(state) {
     item.fullPath,
     item.status || '',
     item.encoder || '',
+    item.tune || '',
     item.saveTo || '',
     item.audioTrack ?? 0,
     item.deleteSource === true ? '1' : '0',
@@ -460,6 +469,7 @@ function renderQueue(queue, info = {}, active = false) {
     hoverPath: item.path,
     filePaths: [item.fullPath],
     encoder: item.encoder || 'x264',
+    tune: item.encoder === 'x265' ? null : item.tune || 'film',
     saveTo: item.saveTo || item.path,
     audioTrack: item.audioTrack ?? 0,
     audioTracks: item.audioTracks || [],
@@ -524,6 +534,7 @@ function renderQueue(queue, info = {}, active = false) {
           <div class="queue-meta">
             ${metaChips}
             <span class="meta-chip">encoder <strong>${escapeHtml(item.encoder || 'x264')}</strong></span>
+            ${item.tune ? `<span class="meta-chip">tune <strong>${escapeHtml(item.tune === 'film' ? 'movie' : item.tune)}</strong></span>` : ''}
             <span class="meta-chip" data-tooltip="${audioTitle}">audio <strong>${escapeHtml(audioSummary.selected)}</strong></span>
             ${audioAvailable}
             <span class="meta-chip">save to <strong>${escapeHtml(item.saveTo || item.subtitle)}</strong></span>
@@ -683,7 +694,18 @@ function render(state, options = {}) {
   els.applyEncoderBtn.disabled = active || queueLoading || selectedTargets.size === 0;
   els.applySaveBtn.disabled = active || queueLoading || selectedTargets.size === 0;
   els.applyAudioTrackBtn.disabled = active || queueLoading || selectedTargets.size === 0;
+  updateTuneControls();
   els.vacuumBtn.disabled = active;
+}
+
+function updateTuneControls() {
+  const busy = Boolean(lastState?.active || queueScanInFlight || lastState?.scan?.inProgress);
+  els.tune.disabled = busy || els.encoder.value.trim().toLowerCase() === 'x265';
+  const selected = !busy && selectedTargets.size ? new Set(getSelectedQueueFilePaths()) : new Set();
+  const hasX264 = selected.size > 0 && fullQueue.some(item => selected.has(item.fullPath) && item.encoder !== 'x265');
+  const disabled = busy || els.bulkEncoder.value.trim().toLowerCase() === 'x265' || !hasX264;
+  els.bulkTune.disabled = disabled;
+  els.applyTuneBtn.disabled = disabled;
 }
 
 function renderQueueLoadingButton(loading) {
@@ -1156,6 +1178,9 @@ els.pauseBtn.addEventListener('click', togglePauseJob);
 els.stopAfterBtn.addEventListener('click', stopAfterCurrentFile);
 els.stopBtn.addEventListener('click', stopJob);
 els.applyEncoderBtn.addEventListener('click', () => applyQueuePatch({ encoder: els.bulkEncoder.value.trim() }));
+els.applyTuneBtn.addEventListener('click', () => applyQueuePatch({ tune: els.bulkTune.value }));
+els.encoder.addEventListener('input', updateTuneControls);
+els.bulkEncoder.addEventListener('input', updateTuneControls);
 els.applySaveBtn.addEventListener('click', () => applyQueuePatch({ saveTo: els.bulkSaveTo.value.trim() }));
 els.applyAudioTrackBtn.addEventListener('click', () => applyQueuePatch({ audioTrack: els.bulkAudioTrack.value.trim() }));
 els.deleteAllSources.addEventListener('change', () => {

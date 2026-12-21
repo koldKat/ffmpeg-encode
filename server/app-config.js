@@ -20,6 +20,7 @@ const APP_CONFIG = Object.freeze({
     sourceRoot: '.',
     outRoot: '~/Videos',
     encoder: 'x264',
+    tune: 'film',
     preset: 'slow',
     mbPerMin: 10,
     mbStep: 50,

@@ -47,13 +47,17 @@ test('saved configurations gain default niceness and retain a fixed internal siz
 });
 
 
-test('legacy tune settings are discarded and per-file encoder choices persist', () => {
+test('default and per-file tune settings persist alongside encoder choices', () => {
   const queue = model();
   const config = queue.normalizeConfig({ tune: 'film', x264Profile: 'high', x264Level: '4.1' });
   assert.equal(config.encoder, 'x265');
-  assert.equal('tune' in config, false);
+  assert.equal(config.tune, 'film');
+  assert.equal(queue.normalizeConfig({}).tune, 'film');
+  assert.equal(queue.normalizeConfig({ tune: 'invalid' }).tune, 'film');
   assert.equal(queue.createQueueItem('/source/a.mkv', 1, config, { tune: 'animation' }).encoder, 'x265');
-  const item = queue.createQueueItem('/source/a.mkv', 1, config, { encoder: 'x264' });
+  const item = queue.createQueueItem('/source/a.mkv', 1, config, { encoder: 'x264', tune: 'animation' });
   assert.equal(item.encoder, 'x264');
   assert.equal(queue.serializeQueuePlanItems([item])[0].encoder, 'x264');
+  assert.equal(item.tune, 'animation');
+  assert.equal(queue.serializeQueuePlanItems([item])[0].tune, 'animation');
 });

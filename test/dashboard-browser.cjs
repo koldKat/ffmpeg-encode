@@ -85,6 +85,7 @@ async function interactions({ send }) {
   await until('Boolean(window.dashboardTest)');
   await check('dashboardTest.stableProgressMetrics && dashboardTest.linearDiscovery','software-rendered progress updates preserve the metric elements');
   await inspect();
+  await check('document.querySelector("#active-dialog-tune").disabled && document.querySelector("#active-dialog-apply-tune").disabled','x265 tune is read-only');
   await set('#active-dialog-encoder','x264');
   await until('!document.querySelector("#themed-options").hidden');
   await check('document.querySelector("#themed-options").parentElement.id === "active-queue-dialog"','dropdown belongs to modal');
@@ -92,6 +93,13 @@ async function interactions({ send }) {
   await check('document.querySelector("#active-dialog-encoder").value === "x264"','real mouse selects filtered encoder');
   await click('#active-dialog-apply-encoder');
   await check('[...document.querySelectorAll("#active-queue-dialog-list .queue-meta")].every(n=>n.textContent.includes("x264"))','encoder applies to grouped and individual files');
+  await check('!document.querySelector("#active-dialog-tune").disabled && document.querySelector("#active-dialog-tune").value === "film"','x264 enables default movie tune');
+  await click('#active-dialog-tune + .themed-select-button');
+  await until('!document.querySelector("#themed-options").hidden');
+  await evaluate(`document.querySelectorAll('#themed-options .themed-option').forEach(n=>{if(n.textContent==='Animation')n.dataset.pick='yes';});`);
+  await click('#themed-options [data-pick]');
+  await click('#active-dialog-apply-tune');
+  await check('[...document.querySelectorAll("#active-queue-dialog-list .queue-meta")].every(n=>n.textContent.includes("animation"))','tune applies to all selected x264 files');
   await click('#active-dialog-audio + .themed-select-button');
   await until('!document.querySelector("#themed-options").hidden');
   await evaluate(`document.querySelectorAll('#themed-options .themed-option').forEach(n=>{if(n.textContent.startsWith('Language ENG'))n.dataset.pick='yes';});`);
@@ -120,7 +128,7 @@ async function interactions({ send }) {
   await evaluate('dashboardTest.releaseAppend();dashboardTest.holdAppend=false');
   await until('!document.querySelector("#active-queue-dialog").open');
   await check('document.querySelector("#active-queue-dialog-list").children.length === 0','closed editor releases its queue DOM');
-  await check('dashboardTest.appends[0].items.length===3 && dashboardTest.appends[0].items.every(n=>n.encoder==="x264" && n.audioTrack==="eng" && n.saveTo==="/output")','all configured overrides submitted');
+  await check('dashboardTest.appends[0].items.length===3 && dashboardTest.appends[0].items.every(n=>n.encoder==="x264" && n.tune==="animation" && n.audioTrack==="eng" && n.saveTo==="/output")','all configured overrides submitted');
   await check('dashboardTest.appends[0].items[0].fullPath === "/source/root.mkv" && dashboardTest.appends[0].items[0].deleteSource === true','order and per-file deletion choice submitted');
   await evaluate('dashboardTest.holdInspect=true');await set('#active-queue-path','/source');await click('#active-queue-inspect-btn');
   await until('Boolean(dashboardTest.releaseInspect)');

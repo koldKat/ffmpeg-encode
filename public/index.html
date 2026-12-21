@@ -103,6 +103,10 @@
               <input type="text" id="encoder" list="encoder-options" placeholder="x264">
             </label>
             <label>
+              <span>Tune</span>
+              <select id="tune" aria-label="x264 tune"><option value="film">Movie</option><option value="animation">Animation</option><option value="grain">Grain</option><option value="stillimage">Still image</option><option value="fastdecode">Fast decode</option><option value="zerolatency">Zero latency</option><option value="psnr">PSNR</option><option value="ssim">SSIM</option><option value="none">None</option></select>
+            </label>
+            <label>
               <span>Preset</span>
               <input type="text" id="preset" list="preset-options" placeholder="slow">
             </label>
@@ -250,11 +254,13 @@
             <div class="queue-bulk-grid">
               <div class="queue-bulk-labels">
                 <span>Apply encoder</span>
+                <span>Apply tune</span>
                 <span>Apply audio language / track</span>
                 <span>Apply save folder</span>
               </div>
               <div class="queue-bulk-fields">
                 <input type="text" id="bulk-encoder" list="encoder-options" placeholder="x264" aria-label="Apply encoder">
+                <select id="bulk-tune" aria-label="x264 tune"><option value="film">Movie</option><option value="animation">Animation</option><option value="grain">Grain</option><option value="stillimage">Still image</option><option value="fastdecode">Fast decode</option><option value="zerolatency">Zero latency</option><option value="psnr">PSNR</option><option value="ssim">SSIM</option><option value="none">None</option></select>
                 <select id="bulk-audio-track" aria-label="Apply audio language or track">
                   <option value="0">Track 0 (default)</option>
                 </select>
@@ -265,6 +271,7 @@
               </div>
               <div class="queue-bulk-actions">
                 <button id="apply-encoder-btn" class="ghost-btn small-btn">Apply Encoder</button>
+                <button type="button" id="apply-tune-btn" class="ghost-btn small-btn">Apply Tune</button>
                 <button id="apply-audio-track-btn" class="ghost-btn small-btn">Apply Audio</button>
                 <button id="apply-save-btn" class="ghost-btn small-btn">Apply Save Folder</button>
               </div>
@@ -323,11 +330,13 @@
               <div class="queue-bulk-grid">
                 <div class="queue-bulk-labels">
                   <span>Apply encoder</span>
+                  <span>Apply tune</span>
                   <span>Apply audio language / track</span>
                   <span>Apply save folder</span>
                 </div>
                 <div class="queue-bulk-fields">
                   <input type="text" id="active-dialog-encoder" list="encoder-options" placeholder="x264">
+                  <select id="active-dialog-tune" aria-label="x264 tune"><option value="film">Movie</option><option value="animation">Animation</option><option value="grain">Grain</option><option value="stillimage">Still image</option><option value="fastdecode">Fast decode</option><option value="zerolatency">Zero latency</option><option value="psnr">PSNR</option><option value="ssim">SSIM</option><option value="none">None</option></select>
                   <select id="active-dialog-audio" aria-label="Apply audio language or track">
                     <option value="0">Track 0 (default)</option>
                   </select>
@@ -338,6 +347,7 @@
                 </div>
                 <div class="queue-bulk-actions">
                   <button type="button" id="active-dialog-apply-encoder" class="ghost-btn small-btn">Apply Encoder</button>
+                  <button type="button" id="active-dialog-apply-tune" class="ghost-btn small-btn">Apply Tune</button>
                   <button type="button" id="active-dialog-apply-audio" class="ghost-btn small-btn">Apply Audio</button>
                   <button type="button" id="active-dialog-apply-save" class="ghost-btn small-btn">Apply Save Folder</button>
                 </div>

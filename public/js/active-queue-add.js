@@ -78,16 +78,19 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
   const selectAllButton = document.getElementById('active-dialog-select-all');
   const clearButton = document.getElementById('active-dialog-clear');
   const encoderInput = document.getElementById('active-dialog-encoder');
+  const tuneInput = document.getElementById('active-dialog-tune');
   const audioInput = document.getElementById('active-dialog-audio');
   const saveInput = document.getElementById('active-dialog-save');
   const saveSuggestions = document.getElementById('path-suggestions-active-dialog-save');
   const applyEncoderButton = document.getElementById('active-dialog-apply-encoder');
+  const applyTuneButton = document.getElementById('active-dialog-apply-tune');
   const applyAudioButton = document.getElementById('active-dialog-apply-audio');
   const applySaveButton = document.getElementById('active-dialog-apply-save');
   const cancelButton = document.getElementById('active-queue-dialog-cancel');
   const addButton = document.getElementById('active-queue-dialog-add');
   let activeSourceRoot = '';
   let activeEncoder = 'x264';
+  let activeTune = 'film';
   let inspectionId = '';
   let items = [];
   let selectedUnitKeys = new Set();
@@ -97,8 +100,8 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
   let generation = 0;
 
   const required = [panel, form, pathInput, inspectButton, inspectProgress, message, dialog, list, count,
-    selectionCount, selectAllButton, clearButton, encoderInput, audioInput,
-    saveInput, applyEncoderButton, applyAudioButton, applySaveButton, cancelButton, addButton];
+    selectionCount, selectAllButton, clearButton, encoderInput, tuneInput, audioInput,
+    saveInput, applyEncoderButton, applyTuneButton, applyAudioButton, applySaveButton, cancelButton, addButton];
   if (required.some(element => !element)) return { render() {} };
 
   wirePathAutocomplete(pathInput, pathSuggestions);
@@ -120,6 +123,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
     inspectProgress.hidden = !(value && inspecting);
     inspectButton.toggleAttribute('aria-busy', value && inspecting);
     addButton.disabled = value || !selectedUnitKeys.size;
+    updateTuneControls();
   }
 
   function closeDialog() {
@@ -154,6 +158,14 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
       .flatMap(unit => unit.filePaths));
   }
 
+  function updateTuneControls(units = getSelectionUnits()) {
+    const selected = getSelectedFilePaths(units);
+    const hasX264 = selected.size > 0 && items.some(item => selected.has(item.fullPath) && item.encoder !== 'x265');
+    const disabled = busy || encoderInput.value.trim().toLowerCase() === 'x265' || !hasX264;
+    tuneInput.disabled = disabled;
+    applyTuneButton.disabled = disabled;
+  }
+
   function renderItems() {
     const units = getSelectionUnits();
     const validKeys = new Set(units.map(unit => unit.key));
@@ -168,6 +180,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
     [applyEncoderButton, applyAudioButton, applySaveButton].forEach(button => {
       button.disabled = busy || !selectedUnitKeys.size;
     });
+    updateTuneControls(units);
     list.innerHTML = units.map((unit, index) => {
       const checked = selectedUnitKeys.has(unit.key) ? 'checked' : '';
       const audio = audioSummary(unit);
@@ -188,6 +201,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
             <div class="queue-meta">
               <span class="meta-chip">${unit.type} <strong>${unit.filePaths.length}</strong></span>
               <span class="meta-chip">encoder <strong>${escapeHtml(unit.encoder || activeEncoder)}</strong></span>
+              ${unit.tune ? `<span class="meta-chip">tune <strong>${escapeHtml(unit.tune === 'film' ? 'movie' : unit.tune)}</strong></span>` : ''}
               <span class="meta-chip" data-tooltip="${audioTitle}">audio <strong>${escapeHtml(audio.selected)}</strong></span>
               <span class="meta-chip audio-track-chip" data-tooltip="${audioTitle}">available <strong>${escapeHtml(audio.available)}</strong></span>
               <span class="meta-chip">save to <strong>${escapeHtml(unit.saveTo || unit.subtitle)}</strong></span>
@@ -203,7 +217,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
     if (busy || !selectedUnitKeys.size) return;
     const selectedFilePaths = getSelectedFilePaths();
     for (const item of items) {
-      if (selectedFilePaths.has(item.fullPath)) item[field] = value || fallback(item);
+      if (selectedFilePaths.has(item.fullPath) && (field !== 'tune' || item.encoder !== 'x265')) item[field] = value || fallback(item);
     }
     renderItems();
   }
@@ -232,12 +246,15 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
       items = data.items.map(item => ({
         ...item,
         encoder: item.encoder || activeEncoder,
+        tune: item.tune || activeTune,
         audioTrack: String(item.audioTrack ?? 0),
         saveTo: item.saveTo || item.path,
         deleteSource: item.deleteSource === true,
       }));
       selectedUnitKeys = new Set(getSelectionUnits().map(unit => unit.key));
       encoderInput.value = activeEncoder;
+      tuneInput.value = activeTune;
+      tuneInput.dispatchEvent(new Event('change', { bubbles: true }));
       audioInput.value = '0';
       saveInput.value = '';
       renderAudioOptions();
@@ -277,6 +294,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
           items: selectedItems.map(item => ({
             fullPath: item.fullPath,
             encoder: item.encoder,
+            tune: item.tune,
             audioTrack: item.audioTrack,
             saveTo: item.saveTo,
             deleteSource: item.deleteSource === true,
@@ -316,6 +334,8 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
     renderItems();
   });
   applyEncoderButton.addEventListener('click', () => applyToSelected('encoder', encoderInput.value.trim(), () => activeEncoder));
+  applyTuneButton.addEventListener('click', () => applyToSelected('tune', tuneInput.value, () => activeTune));
+  encoderInput.addEventListener('input', () => updateTuneControls());
   applyAudioButton.addEventListener('click', () => applyToSelected('audioTrack', audioInput.value.trim(), () => '0'));
   applySaveButton.addEventListener('click', () => applyToSelected('saveTo', saveInput.value.trim(), item => item.path));
   list.addEventListener('change', event => {
@@ -426,6 +446,7 @@ export function createActiveQueueAdder({ apiFetch, wirePathAutocomplete, onState
         return;
       }
       activeEncoder = state.config?.encoder || 'x264';
+      activeTune = state.config?.tune || 'film';
       const sourceRoot = state.config?.sourceRoot || '';
       if (sourceRoot !== activeSourceRoot) {
         activeSourceRoot = sourceRoot;
