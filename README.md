@@ -1,6 +1,6 @@
-# FFmpeg Encode Web App
+# VideoKat - FFmpeg Encode Web App
 
-A self-hosted browser dashboard for building and monitoring FFmpeg two-pass H.264 batch encoding jobs. It scans folders, provides an editable queue, calculates target sizes from video duration, streams live progress to the browser, and stores settings and run statistics in SQLite.
+A self-hosted browser dashboard for building and monitoring FFmpeg two-pass H.264 and H.265/HEVC batch encoding jobs. It scans folders, provides an editable queue, calculates target sizes from video duration, streams live progress to the browser, and stores settings and run statistics in SQLite.
 
 ## Important Warning
 
@@ -12,13 +12,15 @@ Test with disposable media and verify all source, staging, and destination paths
 
 - Recursive video discovery for MP4, MKV, AVI, MOV, WMV, FLV, MPEG, MPG, and M4V files
 - Editable queue with folder grouping, selection, removal, drag reordering, and persisted queue plans
-- Per-file or per-folder x264 (H.264, default) / x265 (HEVC) selection, destination folder, and audio language/track selection
+- Per-file or per-folder x264 (H.264, default) / x265 (HEVC) selection, x264 tuning, destination folder, and audio language/track selection
+- Add inspected files to an active batch and configure them in a separate queue editor.
 - Opt-in source deletion globally or per file, persisted with the queue plan
 - Non-destructive same-path MP4 output with generated files excluded from later scans
 - Audio stream metadata discovered with `ffprobe`
-- 10-bit H.265/HEVC output with two-pass bitrate targeting and dark-scene adaptive quantization (AQ mode 3)
+- Two-pass target bitrate encoding in H.264 High-profile 8-bit or HEVC Main10 with dark-scene adaptive quantization (AQ mode 3)
+- x264 tunes include Movie (default), Animation, Grain, Still image, Fast decode, Zero latency, PSNR, SSIM, and None. x265 leaves the tuning control disabled.
 - Configurable encoder preset, target MB per minute, size rounding, audio bitrate, bitrate floor, CPU niceness, and thread count
-- AAC stereo audio in MP4 output (HEVC-compatible playback required)
+- AAC stereo audio in MP4 output, with HEVC-compatible playback required for x265.
 - Cross-filesystem staging and promotion with live copy progress
 - Live file progress, overall progress, speed, ETA, savings, run log, and completed-file panels
 - Pause/resume, immediate stop, and stop-after-current controls
@@ -72,7 +74,7 @@ The SQLite database is created automatically as `database.sqlite`. Runtime datab
 2. Enter a source folder and staging folder.
 3. Adjust encoding settings if needed.
 4. Select **Load File Queue** to scan and review files.
-5. Edit queue order, encoder, audio selection, or final save folders.
+5. Edit queue order, encoder, x264 tune, audio selection, or final save folders.
 6. Select **Start Encode Job**.
 
 Start operates only on the non-empty queue shown by the app. It never performs an implicit folder scan; use **Load File Queue** whenever you want to discover files.
@@ -105,7 +107,7 @@ If staging and destination folders are on different filesystems, promotion falls
 
 Files directly inside the source root are editable individually. Files in subfolders are grouped into folder units for bulk operations while preserving their internal order.
 
-Settings and queue plans are stored per user and server hostname. Restarting the server restores remaining queue items, order, encoder overrides, audio choices, and destination folders. Successfully encoded and skipped files are removed from the saved plan; failed files remain available for retry.
+Settings and queue plans are stored per user and server hostname. Restarting the server restores remaining queue items, order, encoder and tune overrides, audio choices, and destination folders. Successfully encoded and skipped files are removed from the saved plan; failed files remain available for retry.
 
 Only one encode batch can run at a time. An active FFmpeg process is stopped when the server receives `SIGINT` or `SIGTERM`.
 
@@ -125,7 +127,7 @@ It can create and remove users, reset passwords, update the displayed app versio
 - The main app uses bearer-token sessions stored in SQLite and browser local storage.
 - Sessions expire after seven days of inactivity.
 - Passwords are salted and hashed with Node.js `scrypt`.
-- The admin interface trusts localhost socket addresses and should remain localhost-only.
+- The admin interface accepts direct localhost access. Public requests receive a not-found page.
 - Source paths, queue plans, usernames, password hashes, sessions, and run history are stored in `database.sqlite`; protect and back up that file appropriately.
 
 ## Project Structure
@@ -135,7 +137,7 @@ server.js                 Runtime composition, API handlers, queue runner, and F
 server/app-config.js      Deployment identity, access policy, defaults, limits, and timings
 server/db.js              SQLite schema, authentication, settings, and statistics
 server/http-router.js     HTTP route dispatch and admin/static-file gates
-server/queue-model.js     Queue/config normalization and audio-language selection
+server/queue-model.js     Queue/config normalization, per-file encoder and tune, and audio-language selection
 server/media-probe.js     File discovery, sizing, and FFprobe audio metadata
 server/encoding-math.js   Target-size and bitrate calculations
 public/js/app.js          Main browser state, API/SSE lifecycle, and queue interactions
